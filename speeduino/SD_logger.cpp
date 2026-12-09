@@ -268,6 +268,10 @@ constexpr const char* header_table[] PROGMEM = {  header_0,\
 
 static_assert(sizeof(header_table) == (sizeof(char*) * SD_LOG_NUM_FIELDS), "Number of header table titles must match number of log fields");
 
+//List of field indices (into header_table[] / getReadableLogEntry()) that are actually written to the SD log //editRempage change to limit sd log fields
+constexpr uint8_t activeFieldList[] PROGMEM = { 3, 4, 5, 6, 9, 10, 13, 14, 16, 18, 21, 29, 34 }; //editRempage change to limit sd log fields
+#define SD_LOG_ACTIVE_FIELDS (sizeof(activeFieldList) / sizeof(activeFieldList[0])) //editRempage change to limit sd log fields
+
 SdExFat sd;
 ExFile logFile;
 RingBuf<ExFile, RING_BUF_CAPACITY> rb;
@@ -518,8 +522,10 @@ void writeSDLogEntry()
       rb.print(',');
 
       //Write the line to the ring buffer
-      for(byte x=0; x<SD_LOG_NUM_FIELDS; x++)
+      //for(byte x=0; x<SD_LOG_NUM_FIELDS; x++) //editRempage change to limit sd log fields
+      for(byte i=0; i<SD_LOG_ACTIVE_FIELDS; i++) //editRempage change to limit sd log fields
       {
+        byte x = pgm_read_byte(&activeFieldList[i]); //editRempage change to limit sd log fields
         #if FPU_MAX_SIZE >= 32
           float entryValue = getReadableFloatLogEntry(x);
           if(IS_INTEGER(entryValue)) 
@@ -532,7 +538,8 @@ void writeSDLogEntry()
         #else
           rb.print(getReadableLogEntry(x));
         #endif
-        if(x < (SD_LOG_NUM_FIELDS - 1)) { rb.print(","); }
+        //if(x < (SD_LOG_NUM_FIELDS - 1)) { rb.print(","); } //editRempage change to limit sd log fields
+        if(i < (SD_LOG_ACTIVE_FIELDS - 1)) { rb.print(","); } //editRempage change to limit sd log fields
       }
       rb.println("");
     }
@@ -570,8 +577,10 @@ void writeSDLogHeader()
   rb.print("Time,");
 
   //WRite remaining fields based on log definitions
-  for(byte x=0; x<SD_LOG_NUM_FIELDS; x++)
+  //for(byte x=0; x<SD_LOG_NUM_FIELDS; x++) //editRempage change to limit sd log fields
+  for(byte i=0; i<SD_LOG_ACTIVE_FIELDS; i++) //editRempage change to limit sd log fields
   {
+    byte x = pgm_read_byte(&activeFieldList[i]); //editRempage change to limit sd log fields
     #ifdef CORE_AVR
       //This will probably never be used
       char buffer[30];
@@ -580,7 +589,8 @@ void writeSDLogHeader()
     #else
       rb.print(header_table[x]);
     #endif
-    if(x < (SD_LOG_NUM_FIELDS - 1)) { rb.print(","); }
+    //if(x < (SD_LOG_NUM_FIELDS - 1)) { rb.print(","); } //editRempage change to limit sd log fields
+    if(i < (SD_LOG_ACTIVE_FIELDS - 1)) { rb.print(","); } //editRempage change to limit sd log fields
   }
   rb.println("");
 }

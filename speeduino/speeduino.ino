@@ -316,6 +316,9 @@ BEGIN_LTO_ALWAYS_INLINE(void) loop(void)
       #ifdef SD_LOGGING
         if(configPage13.onboard_log_file_rate == SD_LOGGER_RATE_10HZ) { writeSDLogEntry(); }
       #endif
+
+      //If no 'a' request has come in for a while, send one anyway to keep a WiFi-bridged client's data fresh
+      legacySerialAWatchdog();
     }
     auxChannelControl(currentStatus, configPage9);
     nitrousControl(currentStatus, configPage10);

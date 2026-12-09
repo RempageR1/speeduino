@@ -47,11 +47,13 @@ struct mc33810_active_guard_t
     mc33810_active_guard_t(mc33810_t &mc33810)
     : _mc33810(mc33810)
     {
-        _mc33810.pin.setPinHigh();
+        //_mc33810.pin.setPinHigh();
+        _mc33810.pin.setPinLow(); //editRempage: MC33810 CS is active LOW (as in old MC33810_x_ACTIVE()), upstream had it inverted
     }
     ~mc33810_active_guard_t()
     {
-        _mc33810.pin.setPinLow();
+        //_mc33810.pin.setPinLow();
+        _mc33810.pin.setPinHigh(); //editRempage: CS back HIGH = inactive, this rising edge latches the command (old MC33810_x_INACTIVE())
     }
 };
 

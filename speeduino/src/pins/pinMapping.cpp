@@ -1264,6 +1264,81 @@ static pinNumbers_t getDropBearMapping(void)
 }
 #endif
 
+#if defined(CORE_TEENSY41) //editRempage: GasDuino (board ID 43) is a Teensy 4.1 board with 2x MC33810
+#define GASDUINO_MAPPING //editRempage
+#endif //editRempage
+
+#if defined(GASDUINO_MAPPING) //editRempage
+static pinNumbers_t getGasDuinoMapping(void) //editRempage: Added GasDuino
+{ //editRempage
+  pinNumbers_t pins; //editRempage
+
+  //Pin mappings for all GasDuino. MC33810 control is enabled by setting pinMC33810_1_CS below //editRempage
+  pins.pinMC33810_1_CS = 9; //editRempage
+  pins.pinMC33810_2_CS = 10; //editRempage
+  //Pin alignment to the MC33810 outputs //editRempage
+  pins.mc33810InjBits[0] = 3; //editRempage
+  pins.mc33810InjBits[1] = 1; //editRempage
+  pins.mc33810InjBits[2] = 0; //editRempage
+  pins.mc33810InjBits[3] = 2; //editRempage
+  pins.mc33810IgnBits[0] = 4; //editRempage
+  pins.mc33810IgnBits[1] = 5; //editRempage
+  pins.mc33810IgnBits[2] = 6; //editRempage
+  pins.mc33810IgnBits[3] = 7; //editRempage
+
+  pins.mc33810InjBits[4] = 3; //editRempage
+  pins.mc33810InjBits[5] = 1; //editRempage
+  pins.mc33810InjBits[6] = 0; //editRempage
+  pins.mc33810InjBits[7] = 2; //editRempage
+  // pins.mc33810IgnBits[4] = 4; //editRempage
+  // pins.mc33810IgnBits[5] = 5; //editRempage
+  // pins.mc33810IgnBits[6] = 6; //editRempage
+  // pins.mc33810IgnBits[7] = 7; //editRempage
+
+  //The injector pins below are not used directly as the control is via SPI through the MC33810s, however the pin numbers are set to be the SPI pins (SCLK, MOSI, MISO and CS) so that nothing else will set them as inputs //editRempage
+  pins.setInjectorPin(0, 13); //SCLK //editRempage
+  pins.setInjectorPin(1, 11); //MOSI //editRempage
+  pins.setInjectorPin(2, 12); //MISO //editRempage
+  pins.setInjectorPin(3, 10); //CS for MC33810 1 //editRempage
+  pins.setInjectorPin(4, 9); //CS for MC33810 2 //editRempage
+  pins.setInjectorPin(5, 9); //CS for MC33810 3 //editRempage
+
+  //Dummy pins, without these pin 0 (Serial1 RX) gets overwritten //editRempage
+  pins.setCoilPin(0, 40); //editRempage
+  pins.setCoilPin(1, 41); //editRempage
+
+  //Pin mapping for Gasduino //editRempage
+  pins.pinBaro = A4; //editRempage
+  pins.pinMAP = A5; //editRempage
+  pins.pinTPS = A17; //TPS input pin, moved from A3 to A17, A3 is dead. //editRempage
+  pins.pinIAT = A0; //IAT sensor pin //editRempage
+  pins.pinCLT = A1; //CLT sensor pin //editRempage
+  pins.pinO2 = A10; //O2 Sensor pin. A2 is internal, A10 is external //editRempage
+  pins.pinO2_2 = A2; //editRempage, using external o2
+  pins.pinBat = A15; //Battery reference voltage pin. Needs Alpha4+ //editRempage
+  pins.pinFlex = A11; //editRempage
+  pins.pinLaunch = 26; //editRempage
+  pins.pinIdle1 = 29; //editRempage
+  pins.pinFuelPump = 30; //editRempage
+  pins.pinVVT_1 = 31; //editRempage
+  pins.pinBoost = 27; //editRempage
+  pins.pinFan = 28; //editRempage
+  pins.pinTachOut = 4; //editRempage
+  pins.pinTrigger = 20; //The CAS pin //editRempage
+  pins.pinTrigger2 = 21; //The Cam Sensor pin //editRempage
+  #if defined(TESTMODE)//editRempage, swapping CAM and CRANK signals since VR conditioner 1 has a C so cannot handle Ardustim anymore.
+    pins.pinTrigger = 21; //The CAS pin //editRempage
+    pins.pinTrigger2 = 20; //The Cam Sensor pin //editRempage
+  #endif //editRempage
+  //pinMAP2 = A16; editRempage: dropped, pinMAP2 was never read by the firmware. Use the EMAP pin setting in TunerStudio instead.
+  //pSecondarySerial = &Serial2; editRempage: dropped, initBoard() for Teensy 4.1 already sets the secondary serial to Serial2
+
+  pins.pinResetControl = 49; //PLaceholder only. Cannot use 42-47 as these are the SD card //editRempage
+
+  return pins; //editRempage
+} //editRempage
+#endif //editRempage
+
 #if defined(CORE_TEENSY) || defined(UNIT_TEST)
 #define BEAR_CUB_MAPPING
 #endif
@@ -1553,6 +1628,9 @@ pinNumbers_t getPinMapping(uint8_t boardID)
     case 40: return getNO2CMapping(); break;
     case 41: return getUA4CMapping(); break;
     case 42: return getBlitzboxBL49spMapping(); break;
+#if defined(GASDUINO_MAPPING) //editRempage
+    case 43: return getGasDuinoMapping(); break; //editRempage: Added GasDuino
+#endif //editRempage
 #if defined(DIY_EFI_CORE4_MAPPING)
     case 45: return getDIYEFICore4Mapping(); break;
 #endif

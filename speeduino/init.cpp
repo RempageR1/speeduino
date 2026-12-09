@@ -141,7 +141,7 @@ void initialiseAll(void)
     
   #ifdef SD_LOGGING
     initRTC();
-    if(configPage13.onboard_log_file_style) { initSD(); }
+    if(configPage13.onboard_log_file_style) { initSD(); }//editRempage: Might needs to be deactivated to speedup boot.
   #endif
 
     pPrimarySerial = &Serial; //Default to standard Serial interface
@@ -240,6 +240,10 @@ void initialiseAll(void)
     interrupts();
     initialiseCLT();
     initialiseTPS();
+
+    Serial.begin(115200);//editRempage: Start serial again, needed for Teensy
+    secondarySerial.begin(115200);//editRempage: Start serial again, needed for Teensy
+
     initialiseTachoControl(pinNumbers.pinTachOut, configPage2, configPage6, currentStatus);
 
     currentStatus.initialisationComplete = true;

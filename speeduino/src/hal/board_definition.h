@@ -13,6 +13,8 @@
 #include <Arduino.h>
 #include "storage_api.h"
 
+#define TESTMODE //editRempage: TESTMODE = comms on USB Serial + crank/cam inputs swapped for Ardustim. Comment out for the bike (comms on Serial2 = WiFi/BT). Defined here so every file sees it before the Serial2 check below.
+
 // Forward declarations
 struct pinNumbers_t;
 
@@ -64,6 +66,9 @@ uint8_t getPwmTimerResolution(void);
     #include "boards/board_teensy35.h"
   #elif defined(__IMXRT1062__)
     #include "boards/board_teensy41.h"
+    #if !defined(TESTMODE) //editRempage
+      #define Serial Serial2 //editRempage: define serial to Wifi/BT
+    #endif //editRempage
   #endif
 #elif defined(STM32_MCU_SERIES) || defined(ARDUINO_ARCH_STM32) || defined(STM32)
   #include "boards/board_stm32_official.h"

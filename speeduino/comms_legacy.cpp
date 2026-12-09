@@ -45,6 +45,14 @@ byte inProgressLength;
 SerialStatus serialStatusFlag;
 SerialStatus serialSecondaryStatusFlag;
 
+//legacySerialAWatchdog() is called once per 10Hz loop tick (see speeduino.ino), so these are counted in ticks (~100ms each) rather than milliseconds
+#define A_WATCHDOG_FIRST_TICKS 5U //~500ms before the first fallback reply if no 'a' request arrives
+#define A_WATCHDOG_REPEAT_TICKS 1U //~100ms between subsequent fallback replies after the first
+#define A_WATCHDOG_MAX_FIRES 100U //stop the watchdog after this many consecutive fallback replies with no genuine request in between
+static bool watchdogArmed = false; //Set on a genuine 'a' request, cleared by any other command being received
+static uint8_t watchdogTicksSinceReply = 0; //Counts 10Hz ticks since the last reply (real or watchdog)
+static uint16_t watchdogFireCount = 0; //Number of consecutive watchdog-generated replies since the last genuine 'a' request
+
 static bool isMap(void) {
     // Detecting if the current page is a table/map
   return (currentPage == veMapPage) || (currentPage == ignMapPage) || (currentPage == afrMapPage) || (currentPage == fuelMap2Page) || (currentPage == ignMap2Page);
@@ -94,11 +102,28 @@ TESTABLE_STATIC void sendValuesLegacy(Stream &serial, const statuses &current)
   bytestosend -= writeLegacyU8(serial, current.afrTarget); // send twice so afrtgt1 == afrtgt2
   bytestosend -= writeLegacyU8(serial, 99); // send dummy data as we don't have wbo2_en1
   bytestosend -= writeLegacyU8(serial, 99); // send dummy data as we don't have wbo2_en2
-  bytestosend -= writeLegacyU16(serial, current.baro * UINT16_C(10));
+  //bytestosend -= writeLegacyU16(serial, current.baro * UINT16_C(10));
+  bytestosend -= writeLegacyU16(serial, current.syncLossCounter * UINT16_C(10)); //editRempage: Hacked baro so I get syncLoss in RealDash
+  //bytestosend -= writeLegacyU16(serial, current.EMAP * UINT16_C(10)); //editRempage: EMAP option to compare MAP modifications to EMAP
   bytestosend -= writeLegacyU16(serial, current.MAP * UINT16_C(10));
-  bytestosend -= writeLegacyS16(serial, current.IAT * INT16_C(10));
-  bytestosend -= writeLegacyS16(serial, current.coolant * INT16_C(10));
-  bytestosend -= writeLegacyU16(serial, current.TPS * UINT16_C(10));
+  //bytestosend -= writeLegacyS16(serial, current.IAT * INT16_C(10));
+  uint16_t temp = current.IAT;//editRempage: Fix IAT for RealDash
+  if (temp > 90){ temp += 4;} //editRempage
+  else if (temp > 70){ temp += 3;} //editRempage
+  else if (temp > 50){ temp += 2;} //editRempage
+  else if (temp > 30){ temp += 1;} //editRempage
+  temp=(temp+20) * 17; //editRempage
+  bytestosend -= writeLegacyU16(serial, temp); //editRempage
+  //bytestosend -= writeLegacyS16(serial, current.coolant * INT16_C(10));
+  temp = current.coolant; //editRempage: Fix Coolant for RealDash
+  if (temp > 90){ temp += 4;} //editRempage
+  else if (temp > 70){ temp += 3;} //editRempage
+  else if (temp > 50){ temp += 2;} //editRempage
+  else if (temp > 30){ temp += 1;} //editRempage
+  temp=(temp+20) * 17; //editRempage
+  bytestosend -= writeLegacyU16(serial, temp); //editRempage
+  //bytestosend -= writeLegacyU16(serial, current.TPS * UINT16_C(10));
+  bytestosend -= writeLegacyU16(serial, current.TPS * UINT16_C(5)); //editRempage this is how to fix TPS in RealDash
   bytestosend -= writeLegacyU16(serial, current.battery10);
   bytestosend -= writeLegacyU16(serial, current.O2);
   bytestosend -= writeLegacyU16(serial, current.O2_2);
@@ -121,16 +146,19 @@ TESTABLE_STATIC void sendValuesLegacy(Stream &serial, const statuses &current)
   bytestosend -= writeLegacyU8(serial, 99); // iacstep
   bytestosend -= writeLegacyU8(serial, 99); // cold_adv_deg
   bytestosend -= writeLegacyU8(serial, 99); // cold_adv_deg
-  bytestosend -= writeLegacyS16(serial, current.tpsDOT);
+  //bytestosend -= writeLegacyS16(serial, current.tpsDOT);
+  bytestosend -= writeLegacyS16(serial, current.tpsDOT * INT16_C(10)); //editRempage, times 10 to fix Realdash
   bytestosend -= writeLegacyS16(serial, current.mapDOT);
-  bytestosend -= writeLegacyU16(serial, current.dwell * UINT16_C(10)); 
+  //bytestosend -= writeLegacyU16(serial, current.dwell * UINT16_C(10));
+  bytestosend -= writeLegacyU16(serial, current.baro * UINT16_C(10)); //editRempage, to get baro reading in realDash
   bytestosend -= writeLegacyU8(serial, 99); // MAF
   bytestosend -= writeLegacyU8(serial, 99); // MAF
   bytestosend -= writeLegacyU8(serial, current.fuelLoad*10); // fuelload
   bytestosend -= writeLegacyU8(serial, 99); // fuelcor
   bytestosend -= writeLegacyU8(serial, 99); // fuelcor
   bytestosend -= writeLegacyU8(serial, 99); // portStatus
-  bytestosend -= writeLegacyS16(serial, current.advance1 * INT16_C(10));
+  //bytestosend -= writeLegacyS16(serial, current.advance1 * INT16_C(10));
+  bytestosend -= writeLegacyS16(serial, current.ethanolPct * INT16_C(10)); //editRempage, hack advance1 to get ethanol percentage. This is 'Knock Advance Retard' in Realdash
   bytestosend -= writeLegacyS16(serial, current.advance2 * INT16_C(10));
 
   fill(serial, bytestosend, 99);
@@ -219,6 +247,9 @@ TESTABLE_STATIC void legacySerialCommand(char cmd, Stream &serial)
         //Ignore the first 2 values, it's always 0
         drain(serial, 2);
         sendValuesLegacy(serial, currentStatus);
+        watchdogArmed = true; //(re)arm the watchdog so legacySerialAWatchdog() fills in if requests stop arriving
+        watchdogTicksSinceReply = 0;
+        watchdogFireCount = 0;
         serialStatusFlag = SERIAL_INACTIVE;
       }
       break;
@@ -641,10 +672,38 @@ Commands are single byte (letter symbol) commands.
 void legacySerialCommand(void)
 {
   serialReceiveStartTime = millis();
-  if ( serialStatusFlag == SERIAL_INACTIVE )  { currentCommand = primarySerial.read(); }
+  if ( serialStatusFlag == SERIAL_INACTIVE )
+  {
+    currentCommand = primarySerial.read();
+
+    if (currentCommand != 'a')
+    {
+      //Any command other than 'a' means the client is actively communicating - disarm the watchdog until 'a' polling resumes
+      watchdogArmed = false;
+      watchdogFireCount = 0;
+    }
+  }
   legacySerialCommand(currentCommand, primarySerial);
 }
 // LCOV_EXCL_STOP
+
+/** @brief Called once per 10Hz loop tick (see speeduino.ino). If no 'a' request has arrived
+ * for a few ticks, send another reply anyway to keep a WiFi-bridged client's data fresh,
+ * without ever holding up or interleaving with any other serial command in progress.
+ */
+void legacySerialAWatchdog(void)
+{
+  if (!watchdogArmed) { return; }
+
+  watchdogTicksSinceReply++;
+  uint8_t requiredTicks = (watchdogFireCount == 0) ? A_WATCHDOG_FIRST_TICKS : A_WATCHDOG_REPEAT_TICKS;
+  if ( (watchdogFireCount < A_WATCHDOG_MAX_FIRES) && (serialStatusFlag == SERIAL_INACTIVE) && (watchdogTicksSinceReply >= requiredTicks) )
+  {
+    sendValuesLegacy();
+    watchdogTicksSinceReply = 0;
+    watchdogFireCount++;
+  }
+}
 
 void legacySerialHandler(byte cmd, Stream &targetPort, SerialStatus &targetStatusFlag)
 {

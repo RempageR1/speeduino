@@ -15,11 +15,16 @@ shared::state_t __attribute__((optimize("Os"), noinline)) initialise(uint32_t cu
   state.triggerFilterTime = 1500;
   state.decoderStatus.validTrigger = true; // We must start with a valid trigger or we cannot start measuring the lobe width. We only have a false trigger on the lobe up event when it doesn't pass the filter. Then, the lobe width will also not be beasured.
   state.toothAngles[1] = 0;      //tooth #1, these are the absolute tooth positions
-  state.toothAngles[2] = 40;     //tooth #2
-  state.toothAngles[3] = 110;    //tooth #3
-  state.toothAngles[4] = 180;    //tooth #4
-  state.toothAngles[5] = 220;    //tooth #5
-  state.toothAngles[6] = 290;    //tooth #6
+  //state.toothAngles[2] = 40;     //tooth #2
+  //state.toothAngles[3] = 110;    //tooth #3
+  //state.toothAngles[4] = 180;    //tooth #4
+  //state.toothAngles[5] = 220;    //tooth #5
+  //state.toothAngles[6] = 290;    //tooth #6
+  state.toothAngles[2] = 39;     //tooth #2 //editRempage: from 40 to 39 based on real-world crank signals.
+  state.toothAngles[3] = 109;    //tooth #3 //editRempage: from 110 to 109 based on real-world crank signals.
+  state.toothAngles[4] = 179;    //tooth #4 //editRempage: from 180 to 179 based on real-world crank signals.
+  state.toothAngles[5] = 219;    //tooth #5 //editRempage: from 220 to 219 based on real-world crank signals.
+  state.toothAngles[6] = 289;    //tooth #6 //editRempage: from 290 to 289 based on real-world crank signals.
 
   return state;
 }
@@ -91,6 +96,7 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
       }
       else{
         decoderState.triggerFilterTime = 0;
+        decoderState.toothLastToothTime = curTime; //editRempage: mark teeth as arriving, otherwise the stall check in the main loop rebuilds (wipes) the decoder every loop and it never syncs again after RPM 0
         return;//Zero, no sync yet.
       }
     }
@@ -101,10 +107,14 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
   else if( decoderState.decoderStatus.validTrigger ) // Inverted due to vr conditioner. So this is the falling lobe. We only process if there was a valid trigger.
   {
     unsigned long curGapLocal = curTime - decoderState.curGap2;
-    if (curGapLocal > (decoderState.lastGap * 2)){// Small lobe is 5 degrees, big lobe is 45 degrees. So this should be the wide lobe.
-        if (decoderState.toothCurrentCount == 0 || decoderState.toothCurrentCount == 6){//Wide should be seen with decoderState.toothCurrentCount = 0, when there is no sync yet, or decoderState.toothCurrentCount = 6 when we have done a full revolution. 
+    //if (curGapLocal > (decoderState.lastGap * 2)){// Small lobe is 5 degrees, big lobe is 45 degrees. So this should be the wide lobe.
+    if (curGapLocal > ((decoderState.lastGap * 5)/2)){// Small lobe is 5 degrees, big lobe is 45 degrees. So this should be the wide lobe. //editRempage: threshold 2x -> 2.5x
+        if (decoderState.toothCurrentCount == 0 || decoderState.toothCurrentCount == 6){//Wide should be seen with decoderState.toothCurrentCount = 0, when there is no sync yet, or decoderState.toothCurrentCount = 6 when we have done a full revolution.
           decoderState.decoderStatus.syncStatus = SyncStatus::Full;
         }
+        else if(decoderState.toothCurrentCount == 5){//editRempage: We missed one small lobe.
+          current.syncLossCounter = current.syncLossCounter + 20; //editRempage: error code 20 = missed small lobe @ tooth 5
+        } //editRempage
         else{//Wide lobe seen where it shouldn't, adding a sync error.
           current.syncLossCounter++;
         }
@@ -112,9 +122,17 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
     }
     else if(decoderState.toothCurrentCount == 6){//The 6th lobe should be wide, adding a sync error.
         decoderState.toothCurrentCount = 1;
-        current.syncLossCounter++;
+        if (curGapLocal < 10){//editRempage: Lobe width was too small (glitch). Fix for this issue.
+          curGapLocal = decoderState.lastGap * 4; //editRempage: pulse 6 should be wide, use the last known good one x4
+        } //editRempage
+        else{ //editRempage: only a real (non-glitch) small lobe on tooth 6 counts as sync error
+          current.syncLossCounter++;
+        } //editRempage
     }
     else{// Small lobe, just add 1 to the decoderState.toothCurrentCount.
+      if (curGapLocal < 10){//editRempage: Lobe width was too small (glitch). Using last known good value.
+        curGapLocal = decoderState.lastGap; //editRempage
+      } //editRempage
       decoderState.toothCurrentCount++;
     }
     decoderState.lastGap = curGapLocal;
