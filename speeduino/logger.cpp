@@ -121,7 +121,9 @@ byte buildEngineStatus(const statuses &current)
 static byte buildTestOutput(const statuses &current)
 {
   bool bits[] = {
-    current.isTestModeActive,
+    //current.isTestModeActive,
+    false, //editRempage: bit 0 = testenabled in the INI, must stay 0 or TS greys out all test buttons
+    current.isTestModeActive, //editRempage: bit 1 = testactive in the INI, as before #1280 (BIT_SET(testOutputs, 1))
   };
   return setStatusBits(0, bits);
 }
