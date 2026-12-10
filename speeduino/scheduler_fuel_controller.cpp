@@ -234,6 +234,15 @@ TESTABLE_INLINE_STATIC void setFuelChannelSchedule(FuelSchedule &schedule, uint8
   {
     uint32_t timeOut = calculateInjectorTimeout(schedule, crankAngle, 
                                                 _calculateOpenAngle(schedule, updatePwAngleCache(schedule.pw, pCache), injAngle));
+    //editRempage: a PENDING squirt may be corrected, but never moved by more than half a cycle. A jump that big is the same squirt seen across the
+    //editRempage: 360->0 wrap: the crank angle passed the wrap tooth just before the timer fired, so the angle maths says "almost a full cycle away".
+    //editRempage: Rescheduling would push it a whole cycle later and skip this squirt. The timer compare register holds when it will really fire.
+    if ((timeOut>0U) && (schedule._status == PENDING)) //editRempage
+    { //editRempage
+      uint32_t remaining; //editRempage: uS until the pending squirt opens
+      ATOMIC() { remaining = ticksToMicros((COMPARE_TYPE)(schedule._compare - schedule._counter)); } //editRempage
+      if (timeOut > (remaining + angleToTime((uint16_t)CRANK_ANGLE_MAX_INJ / 2U))) { timeOut = 0U; } //editRempage: keep the pending squirt as it is
+    } //editRempage
     if (timeOut>0U)
     {
       // Only queue up the next schedule if the maximum time between squirts (Based on CRANK_ANGLE_MAX_INJ) is less than the max timer period
