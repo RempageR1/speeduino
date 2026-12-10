@@ -728,6 +728,12 @@ TESTABLE_STATIC __attribute__((optimize("Os"))) uint16_t calculateMaxInjAngle(co
   return maxAngle;
 }
 
+//editRempage: 4 cylinder odd fire semi-sequential: give every injector its own schedule over 360 deg, so each squirt lines up with its own cylinder (oddfire angles) instead of sharing a pair angle
+static inline bool useIndividualSemiSeqSchedules(const statuses &current, const config2 &page2) //editRempage
+{ //editRempage
+  return (current.injLayout == INJ_SEMISEQUENTIAL) && (page2.nCylinders == 4U) && (page2.engineType == ODD_FIRE); //editRempage
+} //editRempage
+
 TESTABLE_INLINE_STATIC __attribute__((optimize("Os"))) uint8_t calcNumPrimaryInjectors(const statuses &current, const config2 &page2)
 {
   uint8_t primary = (page2.nCylinders==1U) 
@@ -740,6 +746,7 @@ TESTABLE_INLINE_STATIC __attribute__((optimize("Os"))) uint8_t calcNumPrimaryInj
   {
     primary = 4;
   }
+  if (useIndividualSemiSeqSchedules(current, page2)) { primary = 4; } //editRempage: 4 individual schedules
   return clamp(primary, (uint8_t)1, (uint8_t)INJ_CHANNELS);
 }
 
@@ -827,7 +834,9 @@ void __attribute__((optimize("Os"))) configureFuelSchedules(statuses &current, c
   CRANK_ANGLE_MAX_INJ = calculateMaxInjAngle(current, page2);
   current.injOutputs = calcNumInjectors(current, page2, page10);
   setInjectorAngles(current, page2);
-  setupCallbacks(current.injLayout, page2.nCylinders, page4.inj4cylPairing);
+  //setupCallbacks(current.injLayout, page2.nCylinders, page4.inj4cylPairing);
+  if (useIndividualSemiSeqSchedules(current, page2)) { setupSequentialCallbacks(); } //editRempage: schedule n drives injector n only
+  else { setupCallbacks(current.injLayout, page2.nCylinders, page4.inj4cylPairing); } //editRempage
 }
 
 void __attribute__((optimize("Os"))) initialiseFuelSchedules(statuses &current, config2 &page2, const config4 &page4, config6 &page6, config10 &page10, const pinNumbers_t &pins)
