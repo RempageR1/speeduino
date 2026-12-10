@@ -241,7 +241,9 @@ void initialiseAll(void)
     initialiseCLT();
     initialiseTPS();
 
+    #if !defined(TESTMODE) //editRempage: in TESTMODE Serial is USB, which needs no begin(). On USB begin() waits 750 ms (no host) to 2000 ms (host, port closed) for the port to be opened, which delays the injector prime.
     Serial.begin(115200);//editRempage: Start serial again, needed for Teensy
+    #endif //editRempage
     secondarySerial.begin(115200);//editRempage: Start serial again, needed for Teensy
 
     initialiseTachoControl(pinNumbers.pinTachOut, configPage2, configPage6, currentStatus);
