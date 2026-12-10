@@ -13,7 +13,21 @@
 #include <Arduino.h>
 #include "storage_api.h"
 
-#define TESTMODE //editRempage: TESTMODE = comms on USB Serial + crank/cam inputs swapped for Ardustim. Comment out for the bike (comms on Serial2 = WiFi/BT). Defined here so every file sees it before the Serial2 check below.
+//editRempage: build settings for bench or bike. Defined here so every file sees them before the Serial2 check below.
+#define SERIALMODE_SERIAL   1 //editRempage: comms on USB Serial (bench, laptop on USB)
+#define SERIALMODE_WIFI     2 //editRempage: comms on Serial2 = ESP-01 WiFi (bike)
+#define SERIALMODE SERIALMODE_SERIAL //editRempage: select SERIALMODE_SERIAL or SERIALMODE_WIFI
+
+#define INPUTMODE_VMAX      1 //editRempage: crank/cam inputs as wired on the bike (Vmax sensors)
+#define INPUTMODE_ARDUSTIM  2 //editRempage: crank/cam inputs swapped for ArduStim (VR conditioner 1 cannot handle ArduStim)
+#define INPUTMODE INPUTMODE_ARDUSTIM //editRempage: select INPUTMODE_VMAX or INPUTMODE_ARDUSTIM
+
+#if !defined(SERIALMODE) || ((SERIALMODE != SERIALMODE_SERIAL) && (SERIALMODE != SERIALMODE_WIFI)) //editRempage
+  #error "SERIALMODE must be SERIALMODE_SERIAL or SERIALMODE_WIFI" //editRempage
+#endif //editRempage
+#if !defined(INPUTMODE) || ((INPUTMODE != INPUTMODE_VMAX) && (INPUTMODE != INPUTMODE_ARDUSTIM)) //editRempage
+  #error "INPUTMODE must be INPUTMODE_VMAX or INPUTMODE_ARDUSTIM" //editRempage
+#endif //editRempage
 
 // Forward declarations
 struct pinNumbers_t;
@@ -66,7 +80,7 @@ uint8_t getPwmTimerResolution(void);
     #include "boards/board_teensy35.h"
   #elif defined(__IMXRT1062__)
     #include "boards/board_teensy41.h"
-    #if !defined(TESTMODE) //editRempage
+    #if (SERIALMODE == SERIALMODE_WIFI) //editRempage: WiFi = comms on Serial2
       #define Serial Serial2 //editRempage: define serial to Wifi/BT
     #endif //editRempage
   #endif

@@ -1326,7 +1326,7 @@ static pinNumbers_t getGasDuinoMapping(void) //editRempage: Added GasDuino
   pins.pinTachOut = 4; //editRempage
   pins.pinTrigger = 20; //The CAS pin //editRempage
   pins.pinTrigger2 = 21; //The Cam Sensor pin //editRempage
-  #if defined(TESTMODE)//editRempage, swapping CAM and CRANK signals since VR conditioner 1 has a C so cannot handle Ardustim anymore.
+  #if (INPUTMODE == INPUTMODE_ARDUSTIM) //editRempage, swapping CAM and CRANK signals since VR conditioner 1 has a C so cannot handle Ardustim anymore.
     pins.pinTrigger = 21; //The CAS pin //editRempage
     pins.pinTrigger2 = 20; //The Cam Sensor pin //editRempage
   #endif //editRempage

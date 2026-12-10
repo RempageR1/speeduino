@@ -241,7 +241,7 @@ void initialiseAll(void)
     initialiseCLT();
     initialiseTPS();
 
-    #if !defined(TESTMODE) //editRempage: in TESTMODE Serial is USB, which needs no begin(). On USB begin() waits 750 ms (no host) to 2000 ms (host, port closed) for the port to be opened, which delays the injector prime.
+    #if (SERIALMODE == SERIALMODE_WIFI) //editRempage: only begin() for WiFi (Serial = Serial2). USB Serial needs no begin(), on USB it waits 750-2000 ms for the port to be opened, which delays the injector prime.
     Serial.begin(115200);//editRempage: Start serial again, needed for Teensy
     #endif //editRempage
     secondarySerial.begin(115200);//editRempage: Start serial again, needed for Teensy
