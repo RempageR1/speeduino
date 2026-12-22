@@ -11,7 +11,8 @@
 
 #include "statuses.h"
 
-constexpr uint8_t LOG_ENTRY_SIZE = 138; /**< The size of the live data packet. This MUST match ochBlockSize setting in the ini file */
+//constexpr uint8_t LOG_ENTRY_SIZE = 138; /**< The size of the live data packet. This MUST match ochBlockSize setting in the ini file */
+constexpr uint8_t LOG_ENTRY_SIZE = 139; //editRempage: getTSLogEntry has bytes 0-138 (systemTemp added at 138) and ochBlockSize = 139. 138 made 'A' 1 byte short, RealDash with speeduino.ini kept reconnecting
 
 byte getTSLogEntry(uint16_t byteNum);
 int16_t getReadableLogEntry(uint16_t logIndex);

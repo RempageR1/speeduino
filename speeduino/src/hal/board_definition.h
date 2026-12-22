@@ -16,7 +16,7 @@
 //editRempage: build settings for bench or bike. Defined here so every file sees them before the Serial2 check below.
 #define SERIALMODE_SERIAL   1 //editRempage: comms on USB Serial (bench, laptop on USB)
 #define SERIALMODE_WIFI     2 //editRempage: comms on Serial2 = ESP-01 WiFi (bike)
-#define SERIALMODE SERIALMODE_SERIAL //editRempage: select SERIALMODE_SERIAL or SERIALMODE_WIFI
+#define SERIALMODE SERIALMODE_WIFI //editRempage: select SERIALMODE_SERIAL or SERIALMODE_WIFI
 
 #define INPUTMODE_VMAX      1 //editRempage: crank/cam inputs as wired on the bike (Vmax sensors)
 #define INPUTMODE_ARDUSTIM  2 //editRempage: crank/cam inputs swapped for ArduStim (VR conditioner 1 cannot handle ArduStim)

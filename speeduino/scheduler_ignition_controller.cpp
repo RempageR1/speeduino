@@ -4,6 +4,7 @@
 #include "scheduledIO_ign.h"
 #include "globals.h"
 #include "unit_testing.h"
+#include "maths.h" //editRempage: normalize()
 
 IgnitionSchedule ignitionSchedule1(IGN1_COUNTER, IGN1_COMPARE); //cppcheck-suppress misra-c2012-8.4
 #if IGN_CHANNELS >= 2
@@ -270,13 +271,16 @@ static void __attribute__((optimize("Os"))) setOddfireScheduleAngles(const confi
 {
   ignitionSchedule1.channelDegrees = 0;
 #if IGN_CHANNELS >= 2
-  ignitionSchedule2.channelDegrees = page2.oddfire[0];
+  //ignitionSchedule2.channelDegrees = page2.oddfire[0];
+  ignitionSchedule2.channelDegrees = normalize((uint16_t)0, (uint16_t)CRANK_ANGLE_MAX_IGN, page2.oddfire[0]); //editRempage: oddfire angles are 0-720, keep them inside the ignition cycle (e.g. 430 -> 70 in wasted spark), like injectorLimits() for fuel
 #endif
 #if IGN_CHANNELS >= 3
-  ignitionSchedule3.channelDegrees = page2.oddfire[1];
+  //ignitionSchedule3.channelDegrees = page2.oddfire[1];
+  ignitionSchedule3.channelDegrees = normalize((uint16_t)0, (uint16_t)CRANK_ANGLE_MAX_IGN, page2.oddfire[1]); //editRempage
 #endif
 #if IGN_CHANNELS >= 4
-  ignitionSchedule4.channelDegrees = page2.oddfire[2];
+  //ignitionSchedule4.channelDegrees = page2.oddfire[2];
+  ignitionSchedule4.channelDegrees = normalize((uint16_t)0, (uint16_t)CRANK_ANGLE_MAX_IGN, page2.oddfire[2]); //editRempage
 #endif
 }
 
