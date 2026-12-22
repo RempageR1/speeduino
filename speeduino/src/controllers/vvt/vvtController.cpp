@@ -78,8 +78,13 @@ void __attribute__((optimize("Os"))) initialiseVvtWmi(statuses &current, const p
   vvtChannel1 = vvtPwmChannel(pins.pinVVT_1, FREQUENCY.toUser(page6.vvtFreq));
   vvtChannel2 = vvtPwmChannel(pins.pinVVT_2, FREQUENCY.toUser(page6.vvtFreq));
 
-  wmiTankEmptyPin.setPin(pins.pinWMIEmpty);
-  wmiIsEnabledPin.setPin(pins.pinWMIEnabled);
+  //wmiTankEmptyPin.setPin(pins.pinWMIEmpty);
+  //wmiIsEnabledPin.setPin(pins.pinWMIEnabled);
+  if (page10.wmiEnabled) //editRempage: only claim the WMI pins when WMI is enabled, as the old firmware did. Otherwise stale WMI pins (44/46 here) are taken from the Teensy SD card bus
+  { //editRempage
+    wmiIsEnabledPin.setPin(pins.pinWMIEnabled); //editRempage
+    if (page10.wmiEmptyEnabled) { wmiTankEmptyPin.setPin(pins.pinWMIEmpty); } //editRempage
+  } //editRempage
 
   current.wmiTankEmpty = false;
   current.wmiPW = 0;
