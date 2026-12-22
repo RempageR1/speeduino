@@ -96,7 +96,7 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
       }
       else{
         decoderState.triggerFilterTime = 0;
-        decoderState.toothLastToothTime = curTime; //editRempage: mark teeth as arriving, otherwise the stall check in the main loop rebuilds (wipes) the decoder every loop and it never syncs again after RPM 0
+        decoderState.toothLastToothTime = curTime;
         return;//Zero, no sync yet.
       }
     }

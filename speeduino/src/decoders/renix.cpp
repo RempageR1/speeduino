@@ -27,7 +27,6 @@ shared::state_t __attribute__((optimize("Os"), noinline)) initialise(const confi
     state.triggerFilterTime = (MICROS_PER_SEC / (MAX_RPM / 60U * 66U)); //Trigger filter time is the shortest possible time (in uS) that there can be between crank teeth (ie at max RPM). Any pulses that occur faster than this time will be discarded as noise
   }
   state.MAX_STALL_TIME = ((MICROS_PER_DEG_1_RPM/50U) * state.triggerToothAngle); //Minimum 50rpm. (3333uS is the time per degree at 50rpm). Largest gap between teeth is 90 or 60 degrees depending on decoder.
-  state.decoderFeatures.supportsPerToothIgnition = true;
 
   state.toothSystemCount = 1;
   state.toothCurrentCount = 1;
@@ -48,6 +47,7 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
   {
        
     decoderState.toothSystemCount++;
+    decoderState.decoderStatus.validTrigger = true; //Flag this pulse as being a valid trigger (ie that it passed filters)
 
     if( renixSystemLastToothTime != 0 && renixSystemLastMinusOneToothTime != 0)
     { decoderState.targetGap = (2 * (renixSystemLastToothTime - renixSystemLastMinusOneToothTime));}  // in real world the physical 2 tooth gap is bigger than 2 teeth - more like 2.5

@@ -1,6 +1,7 @@
 #include "drz400.h"
 #include "scheduledIO_ign.h"
 #include "shared/rev_time_calcs.h"
+#include "src/math/FractionalMath.h"
 
 namespace decoders {
 
@@ -10,9 +11,7 @@ shared::state_t __attribute__((optimize("Os"), noinline)) initialise(const confi
 {
   shared::state_t state = {};
 
-  state.decoderFeatures.supportsSequential = true;
   state.decoderStatus.toothAngleIsCorrect = true; //This is always true for this pattern
-  state.decoderFeatures.supportsPerToothIgnition = true;  
 
   state.triggerToothAngle = 360 / page4.triggerTeeth; //The number of degrees that passes from tooth to tooth
   if(page4.TrigSpeed == 1) { state.triggerToothAngle = 720 / page4.triggerTeeth; } //Account for cam speed
@@ -46,7 +45,7 @@ void triggerSecondary(uint32_t curTime, statuses &current, shared::state_t &deco
     }
   }
 
-  decoderState.triggerSecFilterTime = (decoderState.toothOneTime - decoderState.toothOneMinusOneTime) >> 1; //Set filter at 50% of the current crank speed. 
+  decoderState.triggerSecFilterTime = (decoderState.toothOneTime - decoderState.toothOneMinusOneTime)*ONE_HALF; //Set filter at 50% of the current crank speed. 
 }
 
 }

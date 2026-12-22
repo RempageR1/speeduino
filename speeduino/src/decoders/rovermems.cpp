@@ -3,6 +3,7 @@
 #include "shared/rev_time_calcs.h"
 #include "shared/crank_angle_calculator.h"
 #include "scheduler_ignition_controller.h"
+#include "src/math/FractionalMath.h"
 
 namespace decoders {
 
@@ -20,7 +21,6 @@ shared::state_t __attribute__((optimize("Os"), noinline)) initialise(config4 &pa
   state.triggerActualTeeth = 36; //The number of physical teeth on the wheel. Need to fix now so we can identify the wheel on the first rotation and not risk a  type 1 wheel not being spotted
 
   state.MAX_STALL_TIME = ((MICROS_PER_DEG_1_RPM/50U) * state.triggerToothAngle * 2U); //Minimum 50rpm. (3333uS is the time per degree at 50rpm)
-  state.decoderFeatures.supportsPerToothIgnition = true;
 
    return state;
 }
@@ -69,10 +69,11 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
 
   if ( decoderState.curGap >= decoderState.triggerFilterTime ) //Pulses should never be less than decoderState.triggerFilterTime, so if they are it means a false trigger. (A 36-1 wheel at 8000pm will have triggers approx. every 200uS)
   {
+    decoderState.decoderStatus.validTrigger = true; //Flag this pulse as being a valid trigger (ie that it passed filters)
     if( (decoderState.toothLastToothTime > 0) && (decoderState.toothLastMinusOneToothTime > 0) ) // have we seen more than 1 tooth so we start processing
     {   
       //Begin the missing tooth detection
-      decoderState.targetGap = (3 * (decoderState.toothLastToothTime - decoderState.toothLastMinusOneToothTime)) >> 1;  //Multiply by 1.5 (Checks for a gap 1.5x greater than the last one) (Uses bitshift to multiply by 3 then divide by 2. Much faster than multiplying by 1.5)
+      decoderState.targetGap = (decoderState.toothLastToothTime - decoderState.toothLastMinusOneToothTime)*ONE_AND_HALF;  //Multiply by 1.5 (Checks for a gap 1.5x greater than the last one) (Uses bitshift to multiply by 3 then divide by 2. Much faster than multiplying by 1.5)
 
       if ( decoderState.curGap > decoderState.targetGap) // we've found a gap
       {
@@ -228,14 +229,14 @@ void triggerSecondary(uint32_t curTime, statuses &current, shared::state_t &deco
     {
       //Standard single tooth cam trigger
       decoderState.revolutionOne = true;
-      decoderState.triggerSecFilterTime = decoderState.curGap2 >> 1; //Next secondary filter is half the current gap        
+      decoderState.triggerSecFilterTime = decoderState.curGap2*ONE_HALF; //Next secondary filter is half the current gap        
     }
     else if (page4.trigPatternSec == SEC_TRIGGER_5_3_2) // multi tooth cam 
     {
       if (decoderState.curGap2 < decoderState.targetGap2) // ie normal tooth sized gap, not a single or double gap
       {
-        decoderState.triggerSecFilterTime = decoderState.curGap2 >> 1; //Next secondary filter is half the current gap        
-        decoderState.targetGap2 = (3 * (decoderState.curGap2)) >> 1;  //Multiply by 1.5 (Checks for a gap 1.5x greater than the last one) (Uses bitshift to multiply by 3 then divide by 2. Much faster than multiplying by 1.5)        
+        decoderState.triggerSecFilterTime = decoderState.curGap2*ONE_HALF; //Next secondary filter is half the current gap        
+        decoderState.targetGap2 = decoderState.curGap2*ONE_AND_HALF;  //Multiply by 1.5 (Checks for a gap 1.5x greater than the last one) (Uses bitshift to multiply by 3 then divide by 2. Much faster than multiplying by 1.5)        
       }
       else
       {  

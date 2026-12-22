@@ -3,6 +3,7 @@
 #include "shared/rev_time_calcs.h"
 #include "shared/crank_angle_calculator.h"
 #include "scheduler_ignition_controller.h"
+#include "src/math/FractionalMath.h"
 
 namespace decoders {
 
@@ -12,9 +13,7 @@ namespace dual_wheel {
     {
         shared::state_t state = {};
 
-        state.decoderFeatures.supportsSequential = true;
         state.decoderStatus.toothAngleIsCorrect = true; //This is always true for this pattern
-        state.decoderFeatures.supportsPerToothIgnition = true;
 
         uint16_t degreeTracking = (page4.TrigSpeed == CAM_SPEED) ? 720 : 360;
         state.setTriggerToothAngle(degreeTracking / page4.triggerTeeth);
@@ -74,7 +73,7 @@ namespace dual_wheel {
         if ( decoderState.curGap2 >= decoderState.triggerSecFilterTime )
         {
             decoderState.toothLastSecToothTime = curTime;
-            decoderState.triggerSecFilterTime = decoderState.curGap2 >> 2; //Set filter at 25% of the current speed
+            decoderState.triggerSecFilterTime = decoderState.curGap2*ONE_QUARTER; //Set filter at 25% of the current speed
 
             if( (decoderState.decoderStatus.syncStatus!=SyncStatus::Full) || (current.startRevolutions <= page4.StgCycles) )
             {
@@ -95,7 +94,7 @@ namespace dual_wheel {
         }
         else 
         {
-            decoderState.triggerSecFilterTime = current.revolutionTime >> 1; //Set filter at 25% of the current cam speed. This needs to be performed here to prevent a situation where the RPM and decoderState.triggerSecFilterTime get out of alignment and decoderState.curGap2 never exceeds the filter value
+            decoderState.triggerSecFilterTime = current.revolutionTime*ONE_HALF; //Set filter at 25% of the current cam speed. This needs to be performed here to prevent a situation where the RPM and decoderState.triggerSecFilterTime get out of alignment and decoderState.curGap2 never exceeds the filter value
         } //Trigger filter
     }
 

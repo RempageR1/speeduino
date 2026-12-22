@@ -3,6 +3,7 @@
 #include "shared/rev_time_calcs.h"
 #include "shared/crank_angle_calculator.h"
 #include "scheduler_ignition_controller.h"
+#include "src/math/FractionalMath.h"
 
 namespace decoders {
 
@@ -44,8 +45,7 @@ shared::state_t __attribute__((optimize("Os"), noinline)) initialise(uint32_t cu
   state.MAX_STALL_TIME = (3333UL * state.triggerToothAngle); //Minimum 50rpm. (3333uS is the time per degree at 50rpm)
   state.triggerFilterTime = 1500; //10000 rpm, assuming we're triggering on both edges off the crank tooth.
   state.triggerSecFilterTime = 0; //Need to figure out something better for this
-  state.decoderFeatures.supportsSequential = true;
-  state.decoderFeatures.supportsPerToothIgnition = true;
+
 
   return state;
 }
@@ -151,13 +151,13 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
           switch (page4.triggerFilter)
           {
             case 1: // 25 % 17 degrees
-              decoderState.triggerFilterTime = rshift<3>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*ONE_EIGHTH;
               break;
             case 2: // 50 % 35 degrees
-              decoderState.triggerFilterTime = rshift<3>((uint32_t)decoderState.curGap) + rshift<4>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*THREE_SIXTEENTHS;
               break;
             case 3: // 75 % 52 degrees
-              decoderState.triggerFilterTime = rshift<2>((uint32_t)decoderState.curGap) + rshift<4>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*FIVE_SIXTEENTHS;
               break;
             default:
               break;
@@ -169,13 +169,13 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
           switch (page4.triggerFilter)
           {
             case 1: // 25 % 8 degrees
-              decoderState.triggerFilterTime = rshift<3>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*ONE_EIGHTH;
               break;
             case 2: // 50 % 17 degrees
-              decoderState.triggerFilterTime = rshift<2>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*ONE_QUARTER;
               break;
             case 3: // 75 % 25 degrees
-              decoderState.triggerFilterTime = rshift<2>((uint32_t)decoderState.curGap) + rshift<3>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*THREE_EIGHTHS;
               break;
             default:
               break;
@@ -205,13 +205,13 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
           switch (page4.triggerFilter)
           {
             case 1: // 25 % 17 degrees
-              decoderState.triggerFilterTime = rshift<3>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*ONE_EIGHTH;
               break;
             case 2: // 50 % 35 degrees
-              decoderState.triggerFilterTime = rshift<2>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*ONE_QUARTER;
               break;
             case 3: // 75 % 52 degrees
-              decoderState.triggerFilterTime = rshift<2>((uint32_t)decoderState.curGap) + rshift<3>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*THREE_EIGHTHS;
               break;
             default:
               break;
@@ -224,13 +224,13 @@ void triggerPrimary(uint32_t curTime, statuses &current, shared::state_t &decode
           switch (page4.triggerFilter)
           {
             case 1: // 25 % 42 degrees
-              decoderState.triggerFilterTime = rshift<1>((uint32_t)decoderState.curGap) + rshift<3>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*FIVE_EIGHTHS;
               break;
             case 2: // 50 % 85 degrees
-              decoderState.triggerFilterTime = decoderState.curGap + rshift<2>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*FIVE_QUARTERS;
               break;
             case 3: // 75 % 127 degrees
-              decoderState.triggerFilterTime = decoderState.curGap + rshift<1>((uint32_t)decoderState.curGap) + rshift<2>((uint32_t)decoderState.curGap);
+              decoderState.triggerFilterTime = decoderState.curGap*SEVEN_QUARTERS;
               break;
             default:
               break;

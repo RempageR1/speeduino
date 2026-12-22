@@ -239,7 +239,7 @@ TESTABLE_INLINE_STATIC void setFuelChannelSchedule(FuelSchedule &schedule, uint8
     //editRempage: Rescheduling would push it a whole cycle later and skip this squirt. The timer compare register holds when it will really fire.
     if ((timeOut>0U) && (schedule._status == PENDING)) //editRempage
     { //editRempage
-      uint32_t remaining; //editRempage: uS until the pending squirt opens
+      uint32_t remaining = 0U; //editRempage: uS until the pending squirt opens (= 0U as in #1783, SonarCloud)
       ATOMIC() { remaining = ticksToMicros((COMPARE_TYPE)(schedule._compare - schedule._counter)); } //editRempage
       if (timeOut > (remaining + angleToTime((uint16_t)CRANK_ANGLE_MAX_INJ / 2U))) { timeOut = 0U; } //editRempage: keep the pending squirt as it is
     } //editRempage

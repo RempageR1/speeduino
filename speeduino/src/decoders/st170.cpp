@@ -2,6 +2,7 @@
 #include "shared/rev_time_calcs.h"
 #include "shared/crank_angle_calculator.h"
 #include "scheduler_ignition_controller.h"
+#include "src/math/FractionalMath.h"
 
 namespace decoders {
 
@@ -22,8 +23,6 @@ shared::state_t __attribute__((optimize("Os"), noinline)) initialise(config4 &pa
   
   state.triggerSecFilterTime = MICROS_PER_MIN / MAX_RPM / 8U / 2U; //Cam pattern is 8-3, so 2 nearest teeth are 90 deg crank angle apart. Cam can be advanced by 60 deg, so going from fully retarded to fully advanced closes the gap to 30 deg. Zetec cam pulleys aren't keyed from factory, so I subtracted additional 10 deg to avoid filter to be too aggressive. And there you have it 720/20=36.
   
-  state.decoderFeatures.supportsSequential = true;
-  state.decoderFeatures.supportsPerToothIgnition = true;
   state.checkSyncToothCount = 36 >> 1; //50% of the total teeth.
   state.MAX_STALL_TIME = ((MICROS_PER_DEG_1_RPM/50U) * state.triggerToothAngle * (1U + 1U)); //Minimum 50rpm. (3333uS is the time per degree at 50rpm)
 
@@ -43,7 +42,7 @@ void triggerSecondary(uint32_t curTime, statuses &current, shared::state_t &deco
 
   if ( decoderState.curGap2 >= decoderState.triggerSecFilterTime )
   {
-      decoderState.targetGap2 = (3 * (decoderState.toothLastSecToothTime - decoderState.toothLastMinusOneSecToothTime)) >> 1; //If the time between the current tooth and the last is greater than 1.5x the time between the last tooth and the tooth before that, we make the assertion that we must be at the first tooth after the gap
+      decoderState.targetGap2 = (decoderState.toothLastSecToothTime - decoderState.toothLastMinusOneSecToothTime)*ONE_AND_HALF; //If the time between the current tooth and the last is greater than 1.5x the time between the last tooth and the tooth before that, we make the assertion that we must be at the first tooth after the gap
       decoderState.toothLastMinusOneSecToothTime = decoderState.toothLastSecToothTime;
       if ( (decoderState.curGap2 >= decoderState.targetGap2) || (decoderState.secondaryToothCount == 5) )
       {
@@ -53,7 +52,7 @@ void triggerSecondary(uint32_t curTime, statuses &current, shared::state_t &deco
       }
       else
       {
-        decoderState.triggerSecFilterTime = decoderState.curGap2 >> 2; //Set filter at 25% of the current speed. Filter can only be recalculated for the regular teeth, not the missing one.
+        decoderState.triggerSecFilterTime = decoderState.curGap2*ONE_QUARTER; //Set filter at 25% of the current speed. Filter can only be recalculated for the regular teeth, not the missing one.
         decoderState.secondaryToothCount++;
       }
 

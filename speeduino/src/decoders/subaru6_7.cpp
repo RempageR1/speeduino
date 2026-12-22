@@ -3,6 +3,7 @@
 #include "shared/rev_time_calcs.h"
 #include "scheduledIO_ign.h"
 #include "shared/crank_angle_calculator.h"
+#include "src/math/FractionalMath.h"
 
 namespace decoders {
 
@@ -14,8 +15,6 @@ shared::state_t __attribute__((optimize("Os"), noinline)) initialise(void)
 
   state.triggerFilterTime = (MICROS_PER_SEC / (MAX_RPM / 60U * 360UL)); //Trigger filter time is the shortest possible time (in uS) that there can be between crank teeth (ie at max RPM). Any pulses that occur faster than this time will be discarded as noise
   state.triggerSecFilterTime = 0;
-  state.decoderFeatures.supportsSequential = true;
-  state.decoderFeatures.supportsPerToothIgnition = true;
   state.toothCurrentCount = 1;
   state.triggerToothAngle = 2;
   state.decoderStatus.toothAngleIsCorrect = false;
@@ -173,7 +172,7 @@ void triggerSecondary(uint32_t curTime, statuses &current, shared::state_t &deco
       {
         //Set filter at 25% of the current speed
         //Note that this can only be set on the 2nd or 3rd cam tooth in each set. 
-        decoderState.triggerSecFilterTime = decoderState.curGap2 >> 2;
+        decoderState.triggerSecFilterTime = decoderState.curGap2*ONE_QUARTER;
       }
       else { decoderState.triggerSecFilterTime = 0; } //Filter disabled  
 
