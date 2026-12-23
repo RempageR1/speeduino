@@ -141,7 +141,7 @@ void initialiseAll(void)
     
   #ifdef SD_LOGGING
     initRTC();
-    if(configPage13.onboard_log_file_style) { initSD(); }//editRempage: Might needs to be deactivated to speedup boot.
+    if(configPage13.onboard_log_file_style) { initSD(); }
   #endif
 
     pPrimarySerial = &Serial; //Default to standard Serial interface
