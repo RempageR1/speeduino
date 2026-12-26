@@ -243,6 +243,10 @@ void initialiseAll(void)
 
     #if (SERIALMODE == SERIALMODE_WIFI) //editRempage: only begin() for WiFi (Serial = Serial2). USB Serial needs no begin(), on USB it waits 750-2000 ms for the port to be opened, which delays the injector prime.
     Serial.begin(115200);//editRempage: Start serial again, needed for Teensy
+      #if defined(CORE_TEENSY41) //editRempage
+      static uint8_t serial2TxBuffer[256]; //editRempage
+      Serial.addMemoryForWrite(serial2TxBuffer, sizeof(serial2TxBuffer)); //editRempage: Serial = Serial2 in WiFi mode, its 40 byte TX buffer made the 139 byte 'A' reply block the main loop ~8 ms
+      #endif //editRempage
     #endif //editRempage
     secondarySerial.begin(115200);//editRempage: Start serial again, needed for Teensy
 
