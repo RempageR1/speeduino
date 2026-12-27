@@ -192,13 +192,13 @@ BEGIN_LTO_ALWAYS_INLINE(void) loop(void)
       //Initially check that the last serial send values request is not still outstanding
       if (serialTransmitInProgress())
       {
-        serialTransmit();
+        serialTransmit(*pPrimarySerial);
       }
 
       //Check for any new or in-progress requests from serial.
       if( (Serial.available() > 0) || serialRecieveInProgress() )
       {
-        serialReceive();
+        serialReceive(*pPrimarySerial);
       }
       
       //Check for any secondary comms requiring action. Note that AVR runs this at a fixed 30Hz. 
@@ -381,7 +381,7 @@ BEGIN_LTO_ALWAYS_INLINE(void) loop(void)
 
     //Always check for sync
     //Main loop runs within this clause
-    if ((currentStatus.decoder.getStatus().syncStatus!=SyncStatus::None) && (currentStatus.RPM > 0))
+    if ((currentStatus.decoder.getSyncStatus()!=SyncStatus::None) && (currentStatus.RPM > 0))
     {
         //Check whether running or cranking
         if(currentStatus.RPM > currentStatus.crankRPM) //Crank RPM in the config is stored as a x10. currentStatus.crankRPM is set in timers.ino and represents the true value

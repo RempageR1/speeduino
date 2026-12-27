@@ -29,9 +29,11 @@ A full copy of the license may be found in the projects root directory
 #include "table3d_visitor.h"
 #include "src/comms/write_utils.h"
 #include "src/comms/read_utils.h"
+#include "src/comms/timeout.h"
 
 // This minimizes RAM usage at no performance cost
 #pragma GCC optimize ("Os") 
+
 
 static byte currentPage = 1;//Not the same as the speeduino config page numbers
 bool firstCommsRequest = true; /**< The number of times the A command has been issued. This is used to track whether a reset has recently been performed on the controller */
@@ -210,6 +212,8 @@ TESTABLE_STATIC void sendPage(Stream &serial, uint8_t pageNum)
 
 TESTABLE_STATIC void legacySerialCommand(char cmd, Stream &serial)
 {
+  startReceiveOperation();
+
   switch (cmd)
   {
     case 'a':
@@ -269,11 +273,9 @@ TESTABLE_STATIC void legacySerialCommand(char cmd, Stream &serial)
       }
       break;
 
-    // LCOV_EXCL_START
     case 'F': // send serial protocol version
       (void)serial.print(F("002"));
       break;
-    // LCOV_EXCL_STOP
 
     //The G/g commands are used for bulk reading and writing to the EEPROM directly. This is typically a non-user feature but will be incorporated into SpeedyLoader for anyone programming many boards at once
     case 'G': // Dumps the EEPROM values to serial
@@ -292,7 +294,7 @@ TESTABLE_STATIC void legacySerialCommand(char cmd, Stream &serial)
     {
       serialStatusFlag = SERIAL_COMMAND_INPROGRESS_LEGACY;
       //Format is similar to the above command. 2 bytes for the EEPROM size that is about to be transmitted, a comma and then a raw dump of the EEPROM values
-      while( (serial.available() < 3) && (!isRxTimeout()) ) { delay(1); }
+      while( (serial.available() < 3) && (!hasReceiveTimedOut()) ) { delay(1); }
       if(serial.available() >= 3)
       {
         uint16_t eepromSize = readU16LittleEndian(serial);
@@ -305,7 +307,7 @@ TESTABLE_STATIC void legacySerialCommand(char cmd, Stream &serial)
         {
           for(uint16_t x = 0; x < eepromSize; x++)
           {
-            while( (serial.available() == 0) && (!isRxTimeout()) ) { delay(1); }
+            while( (serial.available() == 0) && (!hasReceiveTimedOut()) ) { delay(1); }
             if(serial.available()>0) 
             { 
               (void)update(getStorageAPI(), x, serial.read());
@@ -472,8 +474,8 @@ TESTABLE_STATIC void legacySerialCommand(char cmd, Stream &serial)
       if(serial.available() >= 6)
       {
         drain(serial, 6); // Ignore first 6 bytes
-        if(currentStatus.toothLogEnabled == true) { sendToothLog_legacy(0); } //Sends tooth log values as ints
-        else if (currentStatus.compositeTriggerUsed > 0) { sendCompositeLog_legacy(0); }
+        if(currentStatus.toothLogEnabled == true) { sendToothLog_legacy(serial, 0); } //Sends tooth log values as ints
+        else if (currentStatus.compositeTriggerUsed > 0) { sendCompositeLog_legacy(serial, 0); }
         serialStatusFlag = SERIAL_INACTIVE;
       }
       break;
@@ -574,7 +576,7 @@ TESTABLE_STATIC void legacySerialCommand(char cmd, Stream &serial)
 // LCOV_EXCL_STOP
 
     case 'z': //Send 256 tooth log entries to a terminal emulator
-      sendToothLog_legacy(0); //Sends tooth log values as chars
+      sendToothLog_legacy(serial, 0); //Sends tooth log values as chars
       break;
 
     case '`': //Custom 16u2 firmware is making its presence known
@@ -638,11 +640,10 @@ Can be either data for a new command or a continuation of data for command that 
 Commands are single byte (letter symbol) commands.
 */
 // LCOV_EXCL_START
-void legacySerialCommand(void)
+void legacySerialCommand(Stream &serial)
 {
-  serialReceiveStartTime = millis();
-  if ( serialStatusFlag == SERIAL_INACTIVE )  { currentCommand = primarySerial.read(); }
-  legacySerialCommand(currentCommand, primarySerial);
+  if ( serialStatusFlag == SERIAL_INACTIVE )  { currentCommand = serial.read(); }
+  legacySerialCommand(currentCommand, serial);
 }
 // LCOV_EXCL_STOP
 
@@ -1055,7 +1056,7 @@ void sendPageASCII(void)
 }
 // LCOV_EXCL_STOP
 
-TESTABLE_STATIC void sendToothLog_legacy(Stream &serial, byte startOffset) /* Blocking */
+void sendToothLog_legacy(Stream &serial, byte startOffset) /* Blocking */
 {
   //We need TOOTH_LOG_SIZE number of records to send to TunerStudio. If there aren't that many in the buffer then we just return and wait for the next call
   if (currentStatus.isToothLog1Full) //Sanity check. Flagging system means this should always be true
@@ -1077,18 +1078,7 @@ TESTABLE_STATIC void sendToothLog_legacy(Stream &serial, byte startOffset) /* Bl
   } 
 }
 
-/** Send 256 tooth log entries to primarySerial.
- * if useChar is true, the values are sent as chars to be printed out by a terminal emulator
- * if useChar is false, the values are sent as a 2 byte integer which is readable by TunerStudios tooth logger
-*/
-// LCOV_EXCL_START
-void sendToothLog_legacy(byte startOffset) /* Blocking */
-{
-  sendToothLog_legacy(primarySerial, startOffset);
-}
-// LCOV_EXCL_STOP
-
-TESTABLE_STATIC void sendCompositeLog_legacy(Stream &serial, byte startOffset) /* Non-blocking */
+void sendCompositeLog_legacy(Stream &serial, byte startOffset) /* Non-blocking */
 {
   if (currentStatus.isToothLog1Full) //Sanity check. Flagging system means this should always be true
   {
@@ -1118,10 +1108,3 @@ TESTABLE_STATIC void sendCompositeLog_legacy(Stream &serial, byte startOffset) /
     serialStatusFlag = SERIAL_INACTIVE; 
   } 
 }
-
-// LCOV_EXCL_START
-void sendCompositeLog_legacy(byte startOffset) /* Non-blocking */
-{
-  sendCompositeLog_legacy(primarySerial, startOffset);
-}
-// LCOV_EXCL_STOP

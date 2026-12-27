@@ -234,26 +234,33 @@ TESTABLE_INLINE_STATIC void setFuelChannelSchedule(FuelSchedule &schedule, uint8
   {
     uint32_t timeOut = calculateInjectorTimeout(schedule, crankAngle, 
                                                 _calculateOpenAngle(schedule, updatePwAngleCache(schedule.pw, pCache), injAngle));
-    //editRempage: a PENDING squirt may be corrected, but never moved by more than half a cycle. A jump that big is the same squirt seen across the
-    //editRempage: 360->0 wrap: the crank angle passed the wrap tooth just before the timer fired, so the angle maths says "almost a full cycle away".
-    //editRempage: Rescheduling would push it a whole cycle later and skip this squirt. The timer compare register holds when it will really fire.
-    if ((timeOut>0U) && (schedule._status == PENDING)) //editRempage
-    { //editRempage
-      uint32_t remaining = 0U; //editRempage: uS until the pending squirt opens (= 0U as in #1783, SonarCloud)
-      ATOMIC() { remaining = ticksToMicros((COMPARE_TYPE)(schedule._compare - schedule._counter)); } //editRempage
-      if (timeOut > (remaining + angleToTime((uint16_t)CRANK_ANGLE_MAX_INJ / 2U))) { timeOut = 0U; } //editRempage: keep the pending squirt as it is
-    } //editRempage
+    
+    // A PENDING squirt may be corrected, but never moved by more than half a cycle beyond the time left on its timer.
+    // A jump that big is the same squirt seen across the angle wrap: the crank angle passed the wrap point just before
+    // the timer fired, so the angle calculation puts it almost a full cycle away. Rescheduling it would skip this squirt.
+    if ((schedule._status == PENDING) && (timeOut > pCache->halfCycleMicros))
+    {
+      uint32_t remaining = 0U;
+      ATOMIC() { remaining = ticksToMicros((COMPARE_TYPE)(schedule._compare - schedule._counter)); }
+      if (timeOut > (remaining + pCache->halfCycleMicros)) { timeOut = 0U; }
+    }
     if (timeOut>0U)
     {
       // Only queue up the next schedule if the maximum time between squirts (Based on CRANK_ANGLE_MAX_INJ) is less than the max timer period
-      setSchedule(schedule, timeOut, schedule.pw, angleToTime((uint16_t)CRANK_ANGLE_MAX_INJ) < MAX_TIMER_PERIOD);
+      setSchedule(schedule, timeOut, schedule.pw, (pCache->halfCycleMicros*2UL)<MAX_TIMER_PERIOD);
     }
   }
+}
+
+injectorAngleCalcCache::injectorAngleCalcCache()
+: halfCycleMicros(angleToTime((uint16_t)CRANK_ANGLE_MAX_INJ / 2U))
+{
 }
 
 TESTABLE_INLINE_STATIC uint16_t setFuelChannelSchedules(uint16_t crankAngle, byte injChannelMask, uint16_t injAngle)
 {
   injectorAngleCalcCache angleCalcCache;
+
 #define SET_FUEL_CHANNEL(channel) \
   setFuelChannelSchedule(fuelSchedule ##channel, UINT8_C(channel), crankAngle, injChannelMask, injAngle, &angleCalcCache);
 
@@ -876,14 +883,14 @@ TESTABLE_INLINE_STATIC bool changeToSemiSequentialInjection(const statuses &curr
 {
   return isSwitchableConfig(page2)
       && (current.injLayout == INJ_SEQUENTIAL)
-      && (current.decoder.getStatus().syncStatus==SyncStatus::Partial);
+      && (current.decoder.getSyncStatus()==SyncStatus::Partial);
 }
 
 TESTABLE_INLINE_STATIC bool changeToFullSequentialInjection(const statuses &current, const config2 &page2)
 {
   return isSwitchableConfig(page2)
       && (current.injLayout == INJ_SEMISEQUENTIAL)
-      && (current.decoder.getStatus().syncStatus==SyncStatus::Full);
+      && (current.decoder.getSyncStatus()==SyncStatus::Full);
 }
 
 static inline void changeFuellingToFullSequential(const config2 &page2, const config4 &page4, const config10 &page10, statuses &current)
